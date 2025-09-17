@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Seleccionar puntos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, Arial; margin: 24px; }
+    .wrap { max-width: 980px; }
+    canvas { max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 8px; }
+    .row { display:flex; gap:12px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+    button { padding: 8px 14px; border-radius: 8px; border: 0; background: #6c5ce7; color: #fff; cursor: pointer; }
+    .muted { color:#666; font-size: 0.9rem; }
+    .pill { display:inline-block; padding:4px 8px; border-radius:999px; background:#f0f0ff; margin-right:6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h2>Selecciona puntos ({{ original_filename }})</h2>
+    <p class="muted">
+      Orden: <span class="pill">1 Cadera</span> <span class="pill">2 Rodilla</span> <span class="pill">3 Tobillo</span>
+      <span class="pill">4 Centro del disco</span> <span class="pill">5 Borde del disco</span>
+    </p>
+
+    <canvas id="cv"></canvas>
+
+    <div class="row">
+      <button id="reset" type="button">Reiniciar</button>
+      <form id="f" action="/process_manual_full" method="post">
+        <input type="hidden" name="job_id" value="{{ job_id }}">
+        <!-- hip/knee/ankle -->
+        <input type="hidden" name="hx" id="hx">
+        <input type="hidden" name="hy" id="hy">
+        <input type="hidden" name="kx" id="kx">
+        <input type="hidden" name="ky" id="ky">
+        <input type="hidden" name="ax" id="ax">
+        <input type="hidden" name="ay" id="ay">
+        <!-- bar -->
+        <input type="hidden" name="cx" id="cx">
+        <input type="hidden" name="cy" id="cy">
+        <input type="hidden" name="r"  id="r">
+        <button id="submit" type="submit" disabled>Confirmar y procesar</button>
+      </form>
+    </div>
+    <p class="muted" id="hint">Haz click en la <b>cadera</b>.</p>
+  </div>
+
+  <script>
+    const img = new Image();
+    img.src = "{{ frame_url }}";
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d');
+    const hint = document.getElementById('hint');
+
+    // INICIALIZAR con 5 nulls: [hip, knee, ankle, center, edge]
+    let pts = [null, null, null, null, null];
+
+    function draw() {
+      const dw = Math.min(window.innerWidth - 48, 980);
+      const scale = Math.min(1, dw / img.naturalWidth);
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+
+      if (pts[0] && pts[1]) {
+        ctx.lineWidth = 18; ctx.strokeStyle = 'rgba(255,255,0,0.7)';
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[1].x, pts[1].y); ctx.stroke();
+      }
+      if (pts[1] && pts[2]) {
+        ctx.lineWidth = 18; ctx.strokeStyle = 'rgba(255,255,0,0.7)';
+        ctx.beginPath(); ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y); ctx.stroke();
+      }
+      pts.forEach((p,i)=>{
+        if (!p) return;
+        ctx.beginPath(); ctx.arc(p.x,p.y,6,0,2*Math.PI);
+        ctx.fillStyle = ['#00cc66','#8000fa','#ffbf00','#00cc66','#00cc66'][i] || '#00cc66';
+        ctx.fill();
+      });
+      if (pts[3] && pts[4]) {
+        const r = Math.hypot(pts[4].x-pts[3].x, pts[4].y-pts[3].y);
+        ctx.beginPath(); ctx.arc(pts[3].x, pts[3].y, r, 0, 2*Math.PI);
+        ctx.strokeStyle = '#00cc66'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+
+    function stepHint() {
+      const labels = ['cadera','rodilla','tobillo','centro del disco','borde del disco'];
+      const idx = pts.findIndex(p => p === null);
+      if (idx === -1) { hint.textContent = 'Listo. Puedes confirmar.'; return; }
+      hint.innerHTML = `Haz click en la <b>${labels[idx]}</b>.`;
+    }
+
+    img.onload = () => { draw(); stepHint(); };
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const idx = pts.findIndex(p => p === null);
+      if (idx === -1) return;
+      pts[idx] = { x, y };
+      draw(); stepHint();
+      if (pts.every(p => p !== null)) document.getElementById('submit').disabled = false;
+    });
+
+    document.getElementById('reset').onclick = () => {
+      pts = [null, null, null, null, null];
+      document.getElementById('submit').disabled = true;
+      draw(); stepHint();
+    };
+
+    document.getElementById('f').addEventListener('submit', (e) => {
+      const scale = img.naturalWidth / canvas.width;
+      const [hip, knee, ankle, center, edge] = pts;
+      const r = Math.max(4, Math.round(Math.hypot(edge.x - center.x, edge.y - center.y) * scale));
+      const H = (p, idX, idY) => {
+        document.getElementById(idX).value = Math.round(p.x * scale);
+        document.getElementById(idY).value = Math.round(p.y * scale);
+      };
+      H(hip,'hx','hy'); H(knee,'kx','ky'); H(ankle,'ax','ay');
+      document.getElementById('cx').value = Math.round(center.x * scale);
+      document.getElementById('cy').value = Math.round(center.y * scale);
+      document.getElementById('r').value  = r;
+    });
+  </script>
+</body>
+</html>

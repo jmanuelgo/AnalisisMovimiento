@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Contador de Sentadillas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, Arial; margin: 40px; }
+    .card { max-width: 560px; padding: 24px; border: 1px solid #ddd; border-radius: 12px; }
+    button { padding: 10px 16px; border-radius: 8px; border: 0; background: #6c5ce7; color: white; cursor: pointer; }
+    input[type=file]{ margin: 12px 0; }
+    .hint{ color:#666; font-size: 0.9rem;}
+    label { display:flex; align-items:center; gap:.5rem; margin-top:12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Contador de Sentadillas 🏋️</h1>
+    <p>Sube un video y obtén el conteo. Opcional: analizar la trayectoria de la barra (selección manual).</p>
+    <form action="/upload" method="post" enctype="multipart/form-data">
+      <input type="file" name="video" accept="video/*" required>
+      <div class="hint">Formatos: .mp4, .mov, .avi, .mkv (máx ~200MB)</div>
+
+      <label><input type="checkbox" name="bar_manual"> Analizar trayectoria de la barra (elegir centro y radio en el primer frame)</label>
+      <p class="hint">Click 1 = centro del disco, Click 2 = borde (radio). Mientras menos trayectoria, mejor eficiencia.</p>
+
+      <br>
+      <button type="submit">Procesar</button>
+    </form>
+  </div>
+</body>
+</html>

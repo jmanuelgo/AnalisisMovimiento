@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Resultado</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, Arial; margin: 40px; }
+    .card { max-width: 920px; padding: 24px; border: 1px solid #ddd; border-radius: 12px; }
+    a.button { display:inline-block; padding:10px 16px; border-radius:8px; background:#00b894; color:white; text-decoration:none; }
+    table { width:100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border-bottom: 1px solid #eee; padding: 8px 6px; text-align: left; }
+    th { background: #fafafa; }
+    .muted { color:#666; font-size:.95rem; }
+    .note { background:#f8fff8; border:1px solid #d8f5d8; padding:12px; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Resultado ✅</h1>
+    <p><strong>Repeticiones detectadas:</strong> {{ count }}</p>
+
+    {% if summary %}
+      <div class="note">
+        {% if summary.best_rep %}
+          <p><strong>Más eficiente:</strong> rep {{ summary.best_rep }} ({{ '%.1f'|format(summary.best_efficiency_pct) }}%)</p>
+          <p><strong>Menos eficiente:</strong> rep {{ summary.worst_rep }} ({{ '%.1f'|format(summary.worst_efficiency_pct) }}%)</p>
+        {% else %}
+          <p class="muted">No hay datos de eficiencia porque no se midió la trayectoria de la barra.</p>
+        {% endif %}
+        {% if summary.avg_min_knee_angle %}
+          <p><strong>Profundidad:</strong> Ángulo mínimo promedio = {{ '%.1f'|format(summary.avg_min_knee_angle) }}° → <em>{{ summary.depth_label }}</em>.</p>
+          <p class="muted">{{ summary.depth_message }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if metrics and metrics|length > 0 %}
+      <h3>Detalles por repetición</h3>
+      <p class="muted">Menor <em>exceso</em> ⇒ mayor eficiencia. El ángulo mínimo refleja la profundidad de la bajada.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Eficiencia</th>
+            <th>Exceso</th>
+            <th>Long. tray.</th>
+            <th>Rango vertical</th>
+            <th>RMS</th>
+            <th>Tilt</th>
+            <th>Ángulo mínimo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in metrics %}
+            <tr>
+              <td>{{ m.rep }}</td>
+              <td>
+                {% if m.efficiency_pct is not none %}
+                  {{ '%.1f'|format(m.efficiency_pct) }}%
+                {% else %}-{% endif %}
+              </td>
+              <td>{{ '%.1f'|format(m.excess_path_px) }} px</td>
+              <td>{{ '%.1f'|format(m.path_len_px) }} px</td>
+              <td>{{ '%.1f'|format(m.vert_range_px) }} px</td>
+              <td>{{ m.rms_px is not none and '%.1f'|format(m.rms_px) or '-' }}</td>
+              <td>{{ m.tilt_deg is not none and '%.1f'|format(m.tilt_deg) or '-' }}</td>
+              <td>{{ '%.1f'|format(m.min_angle_deg) }}°</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No se generaron métricas por repetición.</p>
+    {% endif %}
+      {% if count|int == 0 %}
+  <form action="{{ url_for('start_manual') }}" method="post" style="margin: 12px 0 16px;">
+    <input type="hidden" name="job_id" value="{{ job_id }}">
+    <input type="hidden" name="original_filename" value="{{ original_filename }}">
+    <button type="submit" class="button" style="background:#6c5ce7;">Análisis manual</button>
+  </form>
+{% endif %}
+
+    <p style="margin-top:16px;"><a class="button" href="{{ download_url }}">Descargar video procesado</a></p>
+    <p><a href="{{ url_for('index') }}">Procesar otro video</a></p>
+  </div>
+</body>
+</html>

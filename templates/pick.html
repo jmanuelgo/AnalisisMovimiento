@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Seleccionar barra</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, Arial; margin: 24px; }
+    .wrap { max-width: 980px; }
+    canvas { max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 8px; }
+    .row { display:flex; gap:12px; align-items:center; margin-top:12px; }
+    button { padding: 8px 14px; border-radius: 8px; border: 0; background: #6c5ce7; color: #fff; cursor: pointer; }
+    .muted { color:#666; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h2>Selecciona la barra ({{ original_filename }})</h2>
+    <p class="muted">Click 1 = centro del disco cercano a cámara. Click 2 = un punto en el borde (define el radio). Puedes reiniciar.</p>
+
+    <canvas id="cv"></canvas>
+
+    <div class="row">
+      <button id="reset" type="button">Reiniciar</button>
+      <form id="f" action="/process_manual" method="post">
+        <input type="hidden" name="job_id" value="{{ job_id }}">
+        <input type="hidden" name="cx" id="cx">
+        <input type="hidden" name="cy" id="cy">
+        <input type="hidden" name="r"  id="r">
+        <button id="submit" type="submit" disabled>Confirmar y procesar</button>
+      </form>
+    </div>
+    <p class="muted" id="hint"></p>
+  </div>
+
+  <script>
+    const img = new Image();
+    img.src = "{{ frame_url }}";
+    const canvas = document.getElementById('cv');
+    const ctx = canvas.getContext('2d');
+    const hint = document.getElementById('hint');
+
+    let center = null, edge = null, radius = null;
+
+    function draw() {
+      const dw = Math.min(window.innerWidth - 48, 980);
+      const scale = Math.min(1, dw / img.naturalWidth);
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+
+      if (center) {
+        ctx.beginPath(); ctx.arc(center.x, center.y, 4, 0, 2*Math.PI); ctx.fillStyle = '#00cc66'; ctx.fill();
+      }
+      if (center && radius) {
+        ctx.beginPath(); ctx.arc(center.x, center.y, radius, 0, 2*Math.PI); ctx.strokeStyle = '#00cc66'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+
+    img.onload = () => { draw(); hint.textContent = 'Haz click en el centro del disco.'; };
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (!center) {
+        center = {x, y}; edge = null; radius = null;
+        hint.textContent = 'Ahora haz click en el borde del disco.';
+      } else {
+        edge = {x, y};
+        radius = Math.hypot(edge.x - center.x, edge.y - center.y);
+        hint.textContent = 'Listo. Puedes confirmar.';
+        document.getElementById('submit').disabled = false;
+      }
+      draw();
+    });
+
+    document.getElementById('reset').onclick = () => {
+      center = null; edge = null; radius = null;
+      document.getElementById('submit').disabled = true;
+      hint.textContent = 'Haz click en el centro del disco.';
+      draw();
+    };
+
+    // Antes de enviar, convertimos a coordenadas en píxeles reales del frame
+    document.getElementById('f').addEventListener('submit', (e) => {
+      const scale = img.naturalWidth / canvas.width;
+      const cx = Math.round(center.x * scale);
+      const cy = Math.round(center.y * scale);
+      const r  = Math.max(4, Math.round(radius * scale));
+      document.getElementById('cx').value = cx;
+      document.getElementById('cy').value = cy;
+      document.getElementById('r').value  = r;
+    });
+  </script>
+</body>
+</html>
